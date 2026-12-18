@@ -1,0 +1,63 @@
+
+name: Deploy JABBAR AI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Extract JABBAR ZIP
+        run: |
+          set -eu
+          mkdir -p extracted _site
+
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: No ZIP file found"
+            exit 1
+          fi
+
+          unzip -q "$ZIP_FILE" -d extracted
+
+          APP_DIR=$(find extracted -type f -name index.html -print -quit | xargs dirname)
+
+          if [ -z "$APP_DIR" ] || [ ! -f "$APP_DIR/index.html" ]; then
+            echo "ERROR: index.html not found"
+            exit 1
+          fi
+
+          cp -a "$APP_DIR"/. _site/
+          touch _site/.nojekyll
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy JABBAR AI
+        id: deployment
+        uses: actions/deploy-pages@v4
